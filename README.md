@@ -1,97 +1,70 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Week 5 Assignment — Zustand Global State Management
 
-# Getting Started
+## Folder Structure
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
-
-## Step 1: Start Metro
-
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
-
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```
+src/
+├── store/
+│   ├── useCounterStore.js   # Counter state (count, increase, decrease, reset)
+│   └── useThemeStore.js     # Theme state (isDarkMode, toggleTheme)
+└── screens/
+    ├── CounterScreen.js     # Displays count with 3 action buttons
+    └── ThemeScreen.js       # Displays theme label with dynamic background
 ```
 
-## Step 2: Build and run your app
+## Setup
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+Install Zustand before running the project:
 
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+```bash
+npm install zustand
 ```
 
-### iOS
+---
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+## Reflection Questions
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+### 1. What does `create()` do in Zustand?
 
-```sh
-bundle install
+`create()` is Zustand's core factory function. It takes a callback that receives a `set` function and returns your initial state object together with any state-update functions. Internally, `create()` sets up a small reactive store (backed by a subscription system) and returns a custom React hook. When you call that hook inside a component, the component subscribes to the store and re-renders whenever the selected slice of state changes.
+
+```js
+const useCounterStore = create(set => ({
+  count: 0,
+  increase: () => set(state => ({ count: state.count + 1 })),
+}));
 ```
 
-Then, and every time you update your native dependencies, run:
+### 2. What is selective subscription?
 
-```sh
-bundle exec pod install
+Selective subscription means a component only listens to the specific piece of state it actually needs, rather than the whole store. You pass a **selector function** to the hook:
+
+```js
+// Only re-renders when `count` changes — ignores everything else in the store
+const count = useCounterStore(state => state.count);
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Zustand compares the previous and next selector result using strict equality (`===`). If the value didn't change, the component is **not** re-rendered, even if other parts of the store updated.
 
-```sh
-# Using npm
-npm run ios
+### 3. Why is subscribing to the entire store considered bad practice?
 
-# OR using Yarn
-yarn ios
+```js
+// ❌ Bad — subscribes to everything
+const store = useCounterStore();
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+When you subscribe to the entire store object, the component re-renders **every time any value in the store changes**, even if the component only uses `count` and `theme` just toggled. This causes:
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+- **Unnecessary re-renders** — wasted CPU cycles and potential UI jank.
+- **Poor scalability** — as the store grows, performance degrades for every consumer.
+- **Harder debugging** — it becomes unclear which state a component actually depends on.
 
-## Step 3: Modify your app
+Selective subscriptions eliminate all of the above by making each component re-render only when its specific data changes.
 
-Now that you have successfully run the app, let's make changes!
+### 4. What is one advantage of Zustand over Context API?
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+**Zustand avoids the "context re-render cascade" problem.**
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+With the Context API, any update to the context value causes **every** component wrapped in that `Provider` to re-render — there is no built-in way to subscribe to only a slice of context without extra memoization (`useMemo`, `React.memo`, splitting contexts). This leads to significant boilerplate and easy-to-miss performance pitfalls.
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Zustand's selector-based subscriptions are **granular by default** — each component independently declares exactly what it needs, and Zustand's internal diffing ensures only affected components re-render. No providers, no wrappers, no boilerplate.
